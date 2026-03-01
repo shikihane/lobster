@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>大龙虾 - 设备发现</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif;
+    background: #0f1923;
+    color: #e0e0e0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .container {
+    max-width: 480px;
+    width: 100%;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  .header .logo { font-size: 48px; user-select: none; }
+  .header h1 { font-size: 20px; color: #fff; margin: 4px 0; }
+  .header .sub { font-size: 12px; color: #6a7a8a; }
+
+  /* Scanner animation */
+  .scanner {
+    position: relative;
+    width: 100px;
+    height: 100px;
+    margin: 0 auto 20px;
+  }
+  .scanner .ring {
+    position: absolute;
+    inset: 0;
+    border: 2px solid rgba(56, 189, 248, 0.12);
+    border-radius: 50%;
+  }
+  .scanner .ring.active {
+    border-color: rgba(56, 189, 248, 0.3);
+    animation: pulse 2s ease-out infinite;
+  }
+  .scanner .ring:nth-child(2) { inset: 14px; }
+  .scanner .ring:nth-child(2).active { animation-delay: 0.4s; }
+  .scanner .ring:nth-child(3) { inset: 28px; }
+  .scanner .ring:nth-child(3).active { animation-delay: 0.8s; }
+  .scanner .dot {
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 12px; height: 12px;
+    margin: -6px 0 0 -6px;
+    background: #38bdf8;
+    border-radius: 50%;
+    transition: background 0.5s, box-shadow 0.5s;
+  }
+  .scanner .dot.found {
+    background: #22c55e;
+    box-shadow: 0 0 20px rgba(34, 197, 94, 0.6);
+  }
+  .scanner .dot.fail {
+    background: #ef4444;
+    box-shadow: 0 0 16px rgba(239, 68, 68, 0.4);
+  }
+  @keyframes pulse {
+    0%   { transform: scale(1);   opacity: 1; }
+    100% { transform: scale(1.5); opacity: 0; }
+  }
+
+  /* Card */
+  .card {
+    background: #1a2733;
+    border: 1px solid #2a3a4a;
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 12px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+  }
+
+  /* Status text */
+  .status-text {
+    text-align: center;
+    font-size: 14px;
+    color: #8a9aaa;
+    margin-bottom: 16px;
+    min-height: 20px;
+    line-height: 1.5;
+  }
+  .status-text.ok { color: #22c55e; }
+  .status-text.err { color: #ef4444; }
+
+  /* Progress bar */
+  .progress-wrap {
+    background: #0f1923;
+    border-radius: 6px;
+    height: 6px;
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .progress-wrap.hidden { display: none; }
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #38bdf8, #22c55e);
+    border-radius: 6px;
+    width: 0%;
+    transition: width 0.3s;
+  }
+
+  /* Phase log */
+  .phase-log {
+    font-size: 12px;
+    font-family: "Cascadia Code", "Fira Code", monospace;
+    color: #6a7a8a;
+    max-height: 180px;
+    overflow-y: auto;
+    margin-bottom: 16px;
+    padding: 10px;
+    background: #0f1923;
+    border-radius: 8px;
+    line-height: 1.6;
+  }
+  .phase-log .hit { color: #22c55e; font-weight: 600; }
+  .phase-log .miss { color: #3a4a5a; }
+  .phase-log .info { color: #38bdf8; }
+  .phase-log .warn { color: #fbbf24; }
+
+  /* Result card */
+  .result-card {
+    text-align: center;
+    display: none;
+  }
+  .result-card.show { display: block; }
+  .result-ip {
+    font-size: 26px;
+    font-weight: 700;
+    color: #fff;
+    font-family: "Cascadia Code", monospace;
+    margin-bottom: 4px;
+  }
+  .result-host {
+    font-size: 13px;
+    color: #6a7a8a;
+    margin-bottom: 6px;
+  }
+  .result-details {
+    font-size: 12px;
+    color: #8a9aaa;
+    margin-bottom: 20px;
+    line-height: 1.6;
+  }
+
+  /* Buttons */
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .btn {
+    padding: 14px 24px;
+    border: none;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    color: #fff;
+    text-decoration: none;
+    display: inline-block;
+    text-align: center;
+    flex: 1;
+    min-width: 120px;
+    transition: transform 0.1s, box-shadow 0.15s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-lobster {
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    box-shadow: 0 4px 16px rgba(34,197,94,0.25);
+  }
+  .btn-openclaw {
+    background: linear-gradient(135deg, #f97316, #ea580c);
+    box-shadow: 0 4px 16px rgba(249,115,22,0.25);
+  }
+  .btn-retry {
+    background: #2a3a4a;
+  }
+
+  /* Manual input */
+  .manual-section {
+    margin-top: 16px;
+    display: none;
+  }
+  .manual-section.show { display: block; }
+  .manual-section label {
+    display: block;
+    font-size: 12px;
+    color: #6a7a8a;
+    margin-bottom: 6px;
+  }
+  .manual-row {
+    display: flex;
+    gap: 8px;
+  }
+  .manual-row input {
+    flex: 1;
+    padding: 10px 12px;
+    background: #0f1923;
+    border: 1px solid #2a3a4a;
+    border-radius: 8px;
+    color: #e0e0e0;
+    font-size: 14px;
+    font-family: "Cascadia Code", monospace;
+    outline: none;
+  }
+  .manual-row input:focus { border-color: #38bdf8; }
+  .manual-row button {
+    padding: 10px 16px;
+    background: #38bdf8;
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .hidden { display: none; }
+
+  .footer {
+    text-align: center;
+    padding: 16px;
+    font-size: 11px;
+    color: #2a3a4a;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div class="logo">&#x1F99E;</div>
+    <h1>大龙虾设备发现</h1>
+    <div class="sub">自动扫描局域网，寻找你的板卡</div>
+  </div>
+
+  <div class="card">
+    <div class="scanner" id="scanner">
+      <div class="ring active"></div>
+      <div class="ring active"></div>
+      <div class="ring active"></div>
+      <div class="dot" id="dot"></div>
+    </div>
+
+    <div class="status-text" id="statusText">正在准备扫描...</div>
+    <div class="progress-wrap hidden" id="progressWrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <div class="phase-log" id="log"></div>
+
+    <!-- Result -->
+    <div class="result-card" id="resultCard">
+      <div class="result-ip" id="resultIp"></div>
+      <div class="result-host" id="resultHost"></div>
+      <div class="result-details" id="resultDetails"></div>
+      <div class="btn-row">
+        <a class="btn btn-lobster" id="btnLobster" href="#">大龙虾控制台</a>
+        <a class="btn btn-openclaw" id="btnOpenClaw" href="#">OpenClaw</a>
+      </div>
+    </div>
+
+    <!-- Buttons: retry / manual -->
+    <div class="btn-row" id="actionRow" style="display:none;">
+      <button class="btn btn-retry" onclick="startScan()">重新扫描</button>
+    </div>
+
+    <!-- Manual input -->
+    <div class="manual-section" id="manualSection">
+      <label>手动输入板卡 IP 地址</label>
+      <div class="manual-row">
+        <input type="text" id="manualIp" placeholder="例如 192.168.1.100" inputmode="url">
+        <button onclick="manualProbe()">检测</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">在安卓浏览器中打开此页面，自动发现局域网中的大龙虾板卡</div>
+</div>
+
+<script>
+// =========================================================================
+// Configuration
+// =========================================================================
+const OPENCLAW_PORT = 18790;
+const PROBE_TIMEOUT = 2500;      // ms per probe
+const SCAN_CONCURRENCY = 40;     // parallel requests per batch
+const WEBRTC_WAIT = 3000;        // ms to wait for WebRTC candidates
+
+const LS_KEY = "lobster_last_found";
+
+// Load last successful host from localStorage
+function getLastFound() {
+  try { return localStorage.getItem(LS_KEY); } catch(e) { return null; }
+}
+function saveLastFound(host) {
+  try { localStorage.setItem(LS_KEY, host); } catch(e) {}
+}
+
+// Quick-probe targets (built dynamically, checked first in parallel)
+function buildQuickTargets() {
+  const targets = [
+    "10.42.0.1",                 // AP mode gateway
+    "clawbox.local",             // mDNS (primary)
+    "clawbox",                   // hostname (primary)
+    "radxa-cubie-a7a.local",     // mDNS (legacy)
+    "radxa-cubie-a7a",           // hostname (legacy)
+  ];
+  const last = getLastFound();
+  if (last && !targets.includes(last)) {
+    // Insert after mDNS entries, before subnet scan
+    targets.splice(2, 0, last);
+  }
+  return targets;
+}
+
+// Common home router subnets to try if WebRTC fails
+const FALLBACK_SUBNETS = [
+  "192.168.31",   // Xiaomi routers
+  "192.168.1",    // most common
+  "192.168.0",    // also common
+  "192.168.2",
+  "10.0.0",
+  "192.168.10",
+  "192.168.50",   // Ubiquiti
+  "172.16.0",
+];
+
+// =========================================================================
+// DOM helpers
+// =========================================================================
+const $ = id => document.getElementById(id);
+let logEl;
+
+function setStatus(text, cls) {
+  const el = $("statusText");
+  el.textContent = text;
+  el.className = "status-text" + (cls ? " " + cls : "");
+}
+
+function setProgress(pct) {
+  $("progressWrap").classList.remove("hidden");
+  $("progressBar").style.width = Math.min(100, Math.round(pct * 100)) + "%";
+}
+
+function hideProgress() {
+  $("progressWrap").classList.add("hidden");
+}
+
+function appendLog(text, cls) {
+  logEl = logEl || $("log");
+  const span = document.createElement("div");
+  span.textContent = text;
+  if (cls) span.className = cls;
+  logEl.appendChild(span);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function clearLog() {
+  logEl = $("log");
+  logEl.innerHTML = "";
+}
+
+function stopAnimation() {
+  document.querySelectorAll(".ring").forEach(r => r.classList.remove("active"));
+}
+
+function startAnimation() {
+  document.querySelectorAll(".ring").forEach(r => r.classList.add("active"));
+  $("dot").className = "dot";
+}
+
+// =========================================================================
+// Network detection via WebRTC
+// =========================================================================
+async function getLocalIPs() {
+  const ips = new Set();
+
+  try {
+    const pc = new RTCPeerConnection({
+      iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+    });
+    pc.createDataChannel("");
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+
+    await new Promise(resolve => {
+      pc.onicecandidate = e => {
+        if (!e.candidate) { resolve(); return; }
+        const cand = e.candidate.candidate;
+        // Match IPv4 addresses
+        const matches = cand.match(/(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})/g);
+        if (matches) {
+          for (const ip of matches) {
+            if (ip !== "0.0.0.0" && !ip.startsWith("127.")) {
+              ips.add(ip);
+            }
+          }
+        }
+      };
+      setTimeout(resolve, WEBRTC_WAIT);
+    });
+
+    pc.close();
+  } catch (e) {
+    appendLog("WebRTC 不可用: " + e.message, "warn");
+  }
+
+  return [...ips];
+}
+
+function getSubnet(ip) {
+  const parts = ip.split(".");
+  if (parts.length === 4) {
+    return parts.slice(0, 3).join(".");
+  }
+  return null;
+}
+
+// =========================================================================
+// Probe logic
+// =========================================================================
+async function probeLobsterAPI(host) {
+  const url = `http://${host}/api/status`;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), PROBE_TIMEOUT);
+
+  try {
+    const r = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(timer);
+    const data = await r.json();
+    // Validate it's actually the lobster API
+    if (data && (data.hostname || data.ap_ssid || data.openclaw_port)) {
+      return { found: true, host, data, ms: 0 };
+    }
+    return { found: false, host };
+  } catch (e) {
+    clearTimeout(timer);
+    return { found: false, host };
+  }
+}
+
+async function probeOpenClaw(host) {
+  const url = `http://${host}:${OPENCLAW_PORT}/`;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), PROBE_TIMEOUT);
+
+  try {
+    // no-cors since OpenClaw may not have CORS headers
+    await fetch(url, { mode: "no-cors", signal: ctrl.signal });
+    clearTimeout(timer);
+    return { ok: true };
+  } catch (e) {
+    clearTimeout(timer);
+    return { ok: false };
+  }
+}
+
+// =========================================================================
+// Subnet scanning
+// =========================================================================
+async function scanSubnet(subnet, onProgress) {
+  const ips = [];
+  for (let i = 1; i <= 254; i++) {
+    ips.push(`${subnet}.${i}`);
+  }
+
+  let scanned = 0;
+  let result = null;
+
+  for (let i = 0; i < ips.length; i += SCAN_CONCURRENCY) {
+    if (result) break;
+
+    const batch = ips.slice(i, i + SCAN_CONCURRENCY);
+    const promises = batch.map(async ip => {
+      const r = await probeLobsterAPI(ip);
+      scanned++;
+      if (onProgress) onProgress(scanned, 254);
+      return r;
+    });
+
+    const results = await Promise.all(promises);
+    for (const r of results) {
+      if (r.found) {
+        result = r;
+        break;
+      }
+    }
+  }
+
+  return result;
+}
+
+// =========================================================================
+// Main scan flow
+// =========================================================================
+let scanning = false;
+
+async function startScan() {
+  if (scanning) return;
+  scanning = true;
+
+  // Reset UI
+  clearLog();
+  startAnimation();
+  $("resultCard").classList.remove("show");
+  $("actionRow").style.display = "none";
+  $("manualSection").classList.remove("show");
+  hideProgress();
+
+  // ---- Phase 1: Quick probe known addresses ----
+  setStatus("正在探测已知地址...");
+  appendLog("[Phase 1] 快速探测已知地址", "info");
+
+  const quickTargets = buildQuickTargets();
+  const quickPromises = quickTargets.map(async addr => {
+    appendLog(`  探测 ${addr} ...`, "");
+    const r = await probeLobsterAPI(addr);
+    if (r.found) {
+      appendLog(`  ${addr} - 命中!`, "hit");
+    } else {
+      appendLog(`  ${addr} - 无响应`, "miss");
+    }
+    return r;
+  });
+
+  const quickResults = await Promise.all(quickPromises);
+  for (const r of quickResults) {
+    if (r.found) {
+      onFound(r);
+      scanning = false;
+      return;
+    }
+  }
+
+  // ---- Phase 2: Detect local IP via WebRTC ----
+  setStatus("正在检测本机网络...");
+  appendLog("[Phase 2] 检测本机 IP (WebRTC)", "info");
+
+  const localIPs = await getLocalIPs();
+  const subnetsToScan = new Set();
+
+  if (localIPs.length > 0) {
+    for (const ip of localIPs) {
+      appendLog(`  检测到本机 IP: ${ip}`, "hit");
+      const subnet = getSubnet(ip);
+      if (subnet && subnet !== "127.0.0") {
+        subnetsToScan.add(subnet);
+      }
+    }
+  } else {
+    appendLog("  未检测到本机 IP，将使用常见子网", "warn");
+  }
+
+  // Add fallback subnets (deduplicated)
+  for (const s of FALLBACK_SUBNETS) {
+    subnetsToScan.add(s);
+  }
+
+  // ---- Phase 3: Scan subnets ----
+  const subnetList = [...subnetsToScan];
+  appendLog(`[Phase 3] 扫描 ${subnetList.length} 个子网段`, "info");
+
+  for (let si = 0; si < subnetList.length; si++) {
+    const subnet = subnetList[si];
+    setStatus(`正在扫描 ${subnet}.* (${si + 1}/${subnetList.length})`);
+    appendLog(`  扫描 ${subnet}.1-254 ...`, "");
+    setProgress(0);
+
+    const result = await scanSubnet(subnet, (done, total) => {
+      setProgress(done / total);
+    });
+
+    if (result) {
+      appendLog(`  ${result.host} - 发现大龙虾!`, "hit");
+      onFound(result);
+      scanning = false;
+      return;
+    } else {
+      appendLog(`  ${subnet}.* - 未发现`, "miss");
+    }
+  }
+
+  // ---- Not found ----
+  onNotFound();
+  scanning = false;
+}
+
+// =========================================================================
+// Result handlers
+// =========================================================================
+async function onFound(result) {
+  stopAnimation();
+  hideProgress();
+  $("dot").classList.add("found");
+
+  const data = result.data;
+  const ip = result.host;
+  saveLastFound(ip);
+  const hostname = data.hostname || "unknown";
+  const mode = data.mode === "ap" ? "热点模式" : data.mode === "sta" ? "已联网" : data.mode;
+  const ssid = data.ssid || data.ap_ssid || "--";
+  const openclawPort = data.openclaw_port || OPENCLAW_PORT;
+
+  setStatus("已找到设备!", "ok");
+
+  $("resultIp").textContent = ip;
+  $("resultHost").textContent = hostname;
+  $("resultDetails").innerHTML =
+    `模式: ${mode} | WiFi: ${esc(ssid)}<br>` +
+    `控制台: http://${ip}/<br>` +
+    `OpenClaw: http://${ip}:${openclawPort}/`;
+
+  $("btnLobster").href = `http://${ip}/`;
+  $("btnOpenClaw").href = `http://${ip}:${openclawPort}/`;
+
+  // Check if OpenClaw is reachable
+  appendLog("[检查] 探测 OpenClaw 端口...", "info");
+  const oc = await probeOpenClaw(ip);
+  if (oc.ok) {
+    appendLog(`  OpenClaw (:${openclawPort}) 可达`, "hit");
+  } else {
+    appendLog(`  OpenClaw (:${openclawPort}) 不可达 (可能未启动)`, "warn");
+    $("btnOpenClaw").style.opacity = "0.5";
+  }
+
+  $("resultCard").classList.add("show");
+  $("actionRow").style.display = "flex";
+}
+
+function onNotFound() {
+  stopAnimation();
+  hideProgress();
+  $("dot").classList.add("fail");
+  setStatus("未找到大龙虾设备", "err");
+  appendLog("[结果] 所有子网扫描完毕，未找到设备", "warn");
+  appendLog("  可能原因:", "warn");
+  appendLog("  - 手机和板卡不在同一网络", "warn");
+  appendLog("  - 板卡未开机或 lobster 服务未运行", "warn");
+  appendLog("  - 板卡在一个未扫描到的子网中", "warn");
+  $("actionRow").style.display = "flex";
+  $("manualSection").classList.add("show");
+}
+
+// =========================================================================
+// Manual probe
+// =========================================================================
+async function manualProbe() {
+  const ip = $("manualIp").value.trim();
+  if (!ip) return;
+
+  clearLog();
+  startAnimation();
+  $("resultCard").classList.remove("show");
+  setStatus(`正在检测 ${ip} ...`);
+  appendLog(`[手动] 探测 ${ip}`, "info");
+
+  const r = await probeLobsterAPI(ip);
+  if (r.found) {
+    appendLog(`  ${ip} - 发现大龙虾!`, "hit");
+    saveLastFound(ip);
+    onFound(r);
+  } else {
+    // Try as OpenClaw only
+    appendLog(`  ${ip}/api/status - 无响应`, "miss");
+    appendLog(`  尝试 OpenClaw 端口 ${OPENCLAW_PORT} ...`, "info");
+    const oc = await probeOpenClaw(ip);
+    if (oc.ok) {
+      appendLog(`  OpenClaw (:${OPENCLAW_PORT}) 可达!`, "hit");
+      stopAnimation();
+      $("dot").classList.add("found");
+      setStatus("找到 OpenClaw!", "ok");
+      $("resultIp").textContent = ip;
+      $("resultHost").textContent = "";
+      $("resultDetails").textContent = `OpenClaw: http://${ip}:${OPENCLAW_PORT}/`;
+      $("btnLobster").href = `http://${ip}/`;
+      $("btnOpenClaw").href = `http://${ip}:${OPENCLAW_PORT}/`;
+      $("resultCard").classList.add("show");
+    } else {
+      appendLog(`  OpenClaw (:${OPENCLAW_PORT}) - 无响应`, "miss");
+      stopAnimation();
+      $("dot").classList.add("fail");
+      setStatus(`${ip} 无响应`, "err");
+    }
+    $("actionRow").style.display = "flex";
+  }
+}
+
+function esc(s) {
+  const d = document.createElement("div");
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+// =========================================================================
+// Start
+// =========================================================================
+startScan();
+</script>
+</body>
+</html>

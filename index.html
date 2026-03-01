@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大龙虾控制台</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif;
+    background: #0f1923;
+    color: #e0e0e0;
+    min-height: 100vh;
+    padding: 16px;
+  }
+
+  .container {
+    max-width: 480px;
+    margin: 0 auto;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    padding: 24px 0 16px;
+  }
+  .header .logo { font-size: 40px; }
+  .header h1 { font-size: 20px; color: #fff; margin: 4px 0 2px; }
+  .header .sub { font-size: 12px; color: #6a7a8a; }
+
+  /* AP Banner */
+  .ap-banner {
+    background: linear-gradient(135deg, #7c3aed18, #a78bfa18);
+    border: 1px solid #7c3aed55;
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-bottom: 12px;
+    text-align: center;
+    display: none;
+  }
+  .ap-banner.show { display: block; }
+  .ap-banner h3 { color: #a78bfa; font-size: 15px; margin-bottom: 6px; }
+  .ap-banner p { color: #8a9aaa; font-size: 12px; line-height: 1.6; }
+
+  /* Cards */
+  .card {
+    background: #1a2733;
+    border: 1px solid #2a3a4a;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 12px;
+  }
+  .card-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #8a9aaa;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Status panel */
+  .status-grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 12px;
+    font-size: 13px;
+  }
+  .status-grid .label { color: #6a7a8a; }
+  .status-grid .value { color: #e0e0e0; font-family: "Cascadia Code", monospace; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .badge-ap { background: #7c3aed33; color: #a78bfa; }
+  .badge-sta { background: #22c55e33; color: #4ade80; }
+  .badge-switching { background: #f59e0b33; color: #fbbf24; }
+  .badge-unknown { background: #6a7a8a33; color: #8a9aaa; }
+
+  /* Watchdog bar */
+  .watchdog-bar {
+    margin-top: 12px;
+    padding: 10px 12px;
+    background: #7c3aed15;
+    border: 1px solid #7c3aed44;
+    border-radius: 8px;
+    font-size: 12px;
+    color: #a78bfa;
+    display: none;
+  }
+  .watchdog-bar .timer { font-family: monospace; font-weight: 700; }
+
+  /* WiFi list */
+  .wifi-list {
+    max-height: 220px;
+    overflow-y: auto;
+    margin-bottom: 12px;
+  }
+  .wifi-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s;
+    font-size: 13px;
+  }
+  .wifi-item:hover { background: #0f1923; }
+  .wifi-item.selected { background: #22c55e15; border: 1px solid #22c55e44; }
+  .wifi-signal {
+    width: 32px;
+    text-align: center;
+    font-size: 11px;
+    color: #6a7a8a;
+    flex-shrink: 0;
+  }
+  .wifi-ssid { flex: 1; color: #e0e0e0; word-break: break-all; }
+  .wifi-sec { font-size: 10px; color: #6a7a8a; flex-shrink: 0; }
+
+  /* Signal bars */
+  .sig-bars {
+    display: inline-flex;
+    gap: 1px;
+    align-items: flex-end;
+    height: 14px;
+  }
+  .sig-bars span {
+    width: 3px;
+    background: #3a4a5a;
+    border-radius: 1px;
+  }
+  .sig-bars span.on { background: #22c55e; }
+  .sig-bars span:nth-child(1) { height: 4px; }
+  .sig-bars span:nth-child(2) { height: 7px; }
+  .sig-bars span:nth-child(3) { height: 10px; }
+  .sig-bars span:nth-child(4) { height: 14px; }
+
+  /* Forms */
+  .form-group { margin-bottom: 10px; }
+  .form-group label {
+    display: block;
+    font-size: 12px;
+    color: #6a7a8a;
+    margin-bottom: 4px;
+  }
+  .form-group input {
+    width: 100%;
+    padding: 10px 12px;
+    background: #0f1923;
+    border: 1px solid #2a3a4a;
+    border-radius: 8px;
+    color: #e0e0e0;
+    font-size: 14px;
+    outline: none;
+  }
+  .form-group input:focus { border-color: #38bdf8; }
+
+  /* Buttons */
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s, opacity 0.2s;
+    color: #fff;
+    flex: 1;
+    min-width: 100px;
+    text-align: center;
+    text-decoration: none;
+    display: inline-block;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+  .btn-primary { background: #22c55e; }
+  .btn-secondary { background: #2a3a4a; }
+  .btn-danger { background: #dc2626; }
+  .btn-openclaw {
+    background: linear-gradient(135deg, #f97316, #ea580c);
+    width: 100%;
+    padding: 14px;
+    font-size: 16px;
+  }
+
+  /* Transition overlay */
+  .overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #0f1923ee;
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .overlay.show { display: flex; }
+  .overlay-card {
+    background: #1a2733;
+    border: 1px solid #2a3a4a;
+    border-radius: 16px;
+    padding: 32px;
+    max-width: 400px;
+    width: 100%;
+    text-align: center;
+  }
+  .overlay-card h2 { font-size: 18px; color: #fff; margin-bottom: 20px; }
+
+  .steps { text-align: left; margin-bottom: 20px; }
+  .step {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    font-size: 13px;
+    color: #8a9aaa;
+  }
+  .step.active { color: #e0e0e0; }
+  .step.done { color: #22c55e; }
+  .step.fail { color: #ef4444; }
+  .step-icon { width: 20px; text-align: center; flex-shrink: 0; }
+
+  .spinner {
+    display: inline-block;
+    width: 14px; height: 14px;
+    border: 2px solid #38bdf8;
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .progress-text {
+    font-size: 12px;
+    color: #6a7a8a;
+    margin-top: 12px;
+  }
+
+  .result-ip {
+    font-size: 24px;
+    font-weight: 700;
+    color: #fff;
+    font-family: "Cascadia Code", monospace;
+    margin: 12px 0 4px;
+  }
+  .result-hint {
+    font-size: 12px;
+    color: #6a7a8a;
+    margin-bottom: 16px;
+  }
+
+  /* Misc */
+  .msg { padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 10px; }
+  .msg-error { background: #dc262615; border: 1px solid #dc262644; color: #fca5a5; }
+  .msg-info { background: #38bdf815; border: 1px solid #38bdf844; color: #7dd3fc; }
+  .hidden { display: none; }
+
+  .footer { text-align: center; padding: 16px; font-size: 11px; color: #3a4a5a; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">&#x1F99E;</div>
+    <h1 id="headerTitle">大龙虾控制台</h1>
+    <div class="sub" id="headerHost">loading...</div>
+  </div>
+
+  <!-- AP Mode Banner -->
+  <div class="ap-banner" id="apBanner">
+    <h3>&#x1F4E1; 当前为热点模式</h3>
+    <p>请在下方选择或输入 WiFi 名称和密码，完成配网<br>连接成功后，设备将自动切换到新网络</p>
+  </div>
+
+  <!-- Status Card -->
+  <div class="card">
+    <div class="card-title">&#x1F4E1; 设备状态</div>
+    <div class="status-grid">
+      <span class="label">模式</span>
+      <span class="value" id="stMode">--</span>
+      <span class="label">SSID</span>
+      <span class="value" id="stSsid">--</span>
+      <span class="label">IP</span>
+      <span class="value" id="stIp">--</span>
+    </div>
+    <div class="watchdog-bar" id="watchdogBar">
+      &#x23F1; 测试模式 &middot; 自动回退: <span class="timer" id="watchdogTimer">--</span>
+    </div>
+  </div>
+
+  <!-- WiFi Config Card -->
+  <div class="card">
+    <div class="card-title">&#x1F4F6; WiFi 配网</div>
+    <div id="scanMsg" class="msg msg-info hidden"></div>
+    <div class="wifi-list" id="wifiList">
+      <div style="text-align:center;padding:20px;color:#6a7a8a;">
+        <div class="spinner"></div>
+        <div style="margin-top:8px;font-size:12px;">正在扫描...</div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="inSsid">WiFi 名称</label>
+      <input type="text" id="inSsid" placeholder="从列表选择，或手动输入网络名称">
+    </div>
+    <div class="form-group">
+      <label for="inPass">WiFi 密码</label>
+      <input type="password" id="inPass" placeholder="输入 WiFi 密码">
+    </div>
+    <div id="connectError" class="msg msg-error hidden"></div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="btnConnect" onclick="doConnect()">连接</button>
+      <button class="btn btn-secondary" id="btnRescan" onclick="doScan()">重新扫描</button>
+    </div>
+  </div>
+
+  <!-- Test Mode Card -->
+  <div class="card">
+    <div class="card-title">&#x1F527; 测试模式</div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" id="btnTestAp" onclick="doTestAp()">切换到热点模式</button>
+      <button class="btn btn-secondary hidden" id="btnTestSta" onclick="doTestSta()">切回 WiFi</button>
+    </div>
+  </div>
+
+  <!-- OpenClaw Card -->
+  <div class="card">
+    <div class="card-title">&#x1F680; OpenClaw</div>
+    <a class="btn btn-openclaw" id="btnOpenClaw" href="#" onclick="return jumpOpenClaw()">
+      打开 OpenClaw 控制台 &rarr;
+    </a>
+  </div>
+
+  <div class="footer">大龙虾 WiFi 配网助手</div>
+</div>
+
+<!-- Transition Overlay -->
+<div class="overlay" id="overlay">
+  <div class="overlay-card">
+    <h2 id="ovTitle">正在连接...</h2>
+    <div class="steps" id="ovSteps"></div>
+    <div class="progress-text" id="ovProgress"></div>
+    <div id="ovResult" class="hidden">
+      <div class="result-ip" id="ovIp"></div>
+      <div class="result-hint" id="ovHint"></div>
+      <div class="btn-row" id="ovButtons"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------------------------------------------------------------------------
+// Config & State
+// ---------------------------------------------------------------------------
+const API = "/api";
+const OPENCLAW_PORT = 18790;
+const PROBE_HOSTS = ["clawbox.local", "clawbox", "radxa-cubie-a7a.local", "radxa-cubie-a7a"];
+const TRANSITION_TIMEOUT = 90; // seconds
+
+let currentStatus = null;
+let statusInterval = null;
+
+// ---------------------------------------------------------------------------
+// API helpers
+// ---------------------------------------------------------------------------
+async function api(method, path, body) {
+  const opts = { method, headers: {} };
+  if (body) {
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  const r = await fetch(API + path, opts);
+  return r.json();
+}
+
+// ---------------------------------------------------------------------------
+// Status
+// ---------------------------------------------------------------------------
+async function refreshStatus() {
+  try {
+    const s = await api("GET", "/status");
+    currentStatus = s;
+    renderStatus(s);
+  } catch (e) {
+    // API unreachable
+  }
+}
+
+function renderStatus(s) {
+  const $ = id => document.getElementById(id);
+
+  $("headerHost").textContent = s.hostname || "unknown";
+
+  // Mode badge
+  const modeMap = {
+    ap: ["\u70ED\u70B9\u6A21\u5F0F", "badge-ap"],
+    sta: ["\u5DF2\u8FDE\u63A5", "badge-sta"],
+    switching: ["\u5207\u6362\u4E2D", "badge-switching"],
+  };
+  const [modeText, modeCls] = modeMap[s.mode] || [s.mode, "badge-unknown"];
+  $("stMode").innerHTML = `<span class="badge ${modeCls}">${modeText}</span>`;
+
+  $("stSsid").textContent = s.ssid || "--";
+  $("stIp").textContent = (s.mode === "ap" ? s.ap_gateway : s.ip) || "--";
+
+  // AP banner
+  const apBanner = $("apBanner");
+  if (s.mode === "ap") {
+    apBanner.classList.add("show");
+  } else {
+    apBanner.classList.remove("show");
+  }
+
+  // Watchdog
+  const wb = $("watchdogBar");
+  if (s.watchdog_remaining != null && s.watchdog_remaining > 0) {
+    wb.style.display = "block";
+    const m = Math.floor(s.watchdog_remaining / 60);
+    const sec = s.watchdog_remaining % 60;
+    $("watchdogTimer").textContent = `${m}:${String(sec).padStart(2, "0")}`;
+  } else {
+    wb.style.display = "none";
+  }
+
+  // Test mode buttons
+  $("btnTestAp").classList.toggle("hidden", s.mode === "ap");
+  $("btnTestSta").classList.toggle("hidden", s.mode !== "ap" || s.watchdog_remaining == null);
+}
+
+// ---------------------------------------------------------------------------
+// WiFi Scan
+// ---------------------------------------------------------------------------
+async function doScan() {
+  const list = document.getElementById("wifiList");
+  list.innerHTML = `<div style="text-align:center;padding:20px;color:#6a7a8a;">
+    <div class="spinner"></div>
+    <div style="margin-top:8px;font-size:12px;">\u6B63\u5728\u626B\u63CF...</div>
+  </div>`;
+
+  document.getElementById("scanMsg").classList.add("hidden");
+
+  try {
+    const data = await api("GET", "/scan");
+    renderWifiList(data.networks || []);
+  } catch (e) {
+    list.innerHTML = `<div style="text-align:center;padding:20px;color:#ef4444;font-size:13px;">
+      \u626B\u63CF\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u8BBE\u5907\u662F\u5426\u53EF\u8FBE</div>`;
+  }
+}
+
+function renderWifiList(networks) {
+  const list = document.getElementById("wifiList");
+  if (networks.length === 0) {
+    const hint = currentStatus?.mode === "ap"
+      ? "\u70ED\u70B9\u6A21\u5F0F\u4E0B\u53EF\u80FD\u65E0\u6CD5\u626B\u63CF\uFF0C\u8BF7\u76F4\u63A5\u5728\u4E0B\u65B9\u8F93\u5165 WiFi \u540D\u79F0"
+      : "\u672A\u53D1\u73B0\u53EF\u7528\u7F51\u7EDC";
+    list.innerHTML = `<div style="text-align:center;padding:20px;color:#6a7a8a;font-size:13px;">
+      ${hint}</div>`;
+    return;
+  }
+  list.innerHTML = networks.map((n, i) => `
+    <div class="wifi-item" data-ssid="${esc(n.ssid)}" onclick="selectWifi(this)">
+      <div class="wifi-signal">${signalBars(n.signal)}<br>${n.signal}%</div>
+      <div class="wifi-ssid">${esc(n.ssid)}</div>
+      <div class="wifi-sec">${esc(n.security)}</div>
+    </div>
+  `).join("");
+}
+
+function signalBars(pct) {
+  const lvl = pct > 75 ? 4 : pct > 50 ? 3 : pct > 25 ? 2 : 1;
+  return `<div class="sig-bars">${[1,2,3,4].map(i =>
+    `<span${i <= lvl ? ' class="on"' : ""}></span>`
+  ).join("")}</div>`;
+}
+
+function selectWifi(el) {
+  document.querySelectorAll(".wifi-item").forEach(e => e.classList.remove("selected"));
+  el.classList.add("selected");
+  document.getElementById("inSsid").value = el.dataset.ssid;
+  document.getElementById("inPass").focus();
+}
+
+function esc(s) {
+  const d = document.createElement("div");
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+// ---------------------------------------------------------------------------
+// Connect
+// ---------------------------------------------------------------------------
+async function doConnect() {
+  const ssid = document.getElementById("inSsid").value.trim();
+  const pass = document.getElementById("inPass").value;
+  const errEl = document.getElementById("connectError");
+  errEl.classList.add("hidden");
+
+  if (!ssid) {
+    errEl.textContent = "\u8BF7\u9009\u62E9\u6216\u8F93\u5165 WiFi \u540D\u79F0";
+    errEl.classList.remove("hidden");
+    return;
+  }
+
+  // Save transition state to localStorage
+  const transState = {
+    switching: true,
+    target_ssid: ssid,
+    hostname: currentStatus?.hostname || "clawbox",
+    ap_ssid: currentStatus?.ap_ssid || "",
+    started_at: Date.now(),
+    prev_mode: currentStatus?.mode,
+  };
+  localStorage.setItem("lobster_transition", JSON.stringify(transState));
+
+  // Show overlay based on current mode
+  if (currentStatus?.mode === "ap") {
+    showTransitionOverlay(ssid);
+  }
+
+  try {
+    const r = await api("POST", "/connect", { ssid, password: pass });
+
+    if (r.success) {
+      if (currentStatus?.mode === "ap") {
+        // AP mode: we'll lose connection. Start probing.
+        startProbing(r.ip, ssid);
+      } else {
+        // STA mode: connection may briefly drop but we're on same network
+        localStorage.removeItem("lobster_transition");
+        showSuccessResult(r.ip, ssid);
+      }
+    } else {
+      localStorage.removeItem("lobster_transition");
+      hideOverlay();
+      errEl.textContent = r.message || "\u8FDE\u63A5\u5931\u8D25";
+      errEl.classList.remove("hidden");
+      refreshStatus();
+    }
+  } catch (e) {
+    // If we were in AP mode, the request itself may fail because AP dropped
+    if (currentStatus?.mode === "ap") {
+      startProbing(null, ssid);
+    } else {
+      localStorage.removeItem("lobster_transition");
+      hideOverlay();
+      errEl.textContent = "\u8BF7\u6C42\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u8BBE\u5907\u662F\u5426\u53EF\u8FBE";
+      errEl.classList.remove("hidden");
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Transition Overlay
+// ---------------------------------------------------------------------------
+function showTransitionOverlay(ssid) {
+  const ov = document.getElementById("overlay");
+  document.getElementById("ovTitle").textContent = `\u6B63\u5728\u8FDE\u63A5 ${ssid}...`;
+  document.getElementById("ovResult").classList.add("hidden");
+  document.getElementById("ovSteps").innerHTML = `
+    <div class="step active" id="step1"><span class="step-icon"><span class="spinner"></span></span> \u6B63\u5728\u5207\u6362\u7F51\u7EDC...</div>
+    <div class="step" id="step2"><span class="step-icon">&bull;</span> \u7B49\u5F85\u91CD\u65B0\u8FDE\u63A5...</div>
+    <div class="step" id="step3"><span class="step-icon">&bull;</span> \u786E\u8BA4\u8BBE\u5907\u72B6\u6001...</div>
+  `;
+  document.getElementById("ovProgress").innerHTML =
+    `\u60A8\u7684\u624B\u673A\u5C06\u4F1A\u77ED\u6682\u65AD\u5F00\u8FDE\u63A5\uFF0C\u8FD9\u662F\u6B63\u5E38\u73B0\u8C61\u3002<br><br>` +
+    `\u5982\u679C\u5931\u8D25\uFF0C\u8BBE\u5907\u4F1A\u81EA\u52A8\u6062\u590D\u70ED\u70B9 <b>${esc(currentStatus?.ap_ssid || "")}</b>`;
+  ov.classList.add("show");
+}
+
+function hideOverlay() {
+  document.getElementById("overlay").classList.remove("show");
+}
+
+function setStep(n, status) {
+  for (let i = 1; i <= 3; i++) {
+    const el = document.getElementById("step" + i);
+    if (!el) continue;
+    el.className = "step";
+    const icon = el.querySelector(".step-icon");
+    if (i < n) {
+      el.classList.add("done");
+      icon.innerHTML = "&#x2713;";
+    } else if (i === n) {
+      el.classList.add(status === "fail" ? "fail" : "active");
+      icon.innerHTML = status === "fail" ? "&#x2717;" : '<span class="spinner"></span>';
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Probing after AP->STA switch
+// ---------------------------------------------------------------------------
+async function startProbing(expectedIp, ssid) {
+  setStep(2, "active");
+  const startTime = Date.now();
+  const addrs = [...PROBE_HOSTS];
+  if (expectedIp) addrs.push(expectedIp);
+
+  const probeOne = async (addr) => {
+    try {
+      const r = await fetch(`http://${addr}/api/status`, {
+        signal: AbortSignal.timeout(3000),
+      });
+      return await r.json();
+    } catch { return null; }
+  };
+
+  const poll = async () => {
+    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+    document.getElementById("ovProgress").textContent =
+      `\u6B63\u5728\u641C\u7D22\u8BBE\u5907... ${elapsed}\u79D2 / ${TRANSITION_TIMEOUT}\u79D2`;
+
+    if (elapsed > TRANSITION_TIMEOUT) {
+      // Timeout
+      localStorage.removeItem("lobster_transition");
+      setStep(2, "fail");
+      showFailResult(ssid);
+      return;
+    }
+
+    for (const addr of addrs) {
+      const data = await probeOne(addr);
+      if (data) {
+        localStorage.removeItem("lobster_transition");
+        if (data.mode === "sta") {
+          setStep(3, "done");
+          showSuccessResult(data.ip, ssid);
+        } else if (data.mode === "ap") {
+          setStep(2, "fail");
+          showRollbackResult(ssid);
+        }
+        return;
+      }
+    }
+
+    setTimeout(poll, 3000);
+  };
+
+  // Wait a bit for network to settle
+  await new Promise(r => setTimeout(r, 5000));
+  setStep(2, "active");
+  poll();
+}
+
+function showSuccessResult(ip, ssid) {
+  setStep(3, "done");
+  const res = document.getElementById("ovResult");
+  document.getElementById("ovTitle").textContent = "\u8FDE\u63A5\u6210\u529F\uFF01";
+  document.getElementById("ovIp").textContent = ip || "\u672A\u77E5 IP";
+  document.getElementById("ovHint").textContent = `\u5DF2\u8FDE\u63A5\u5230 ${ssid}\uFF0C\u8BF7\u6536\u85CF\u6B64\u5730\u5740`;
+  document.getElementById("ovButtons").innerHTML = `
+    <button class="btn btn-primary" onclick="jumpToNewIp('${ip}')">\u6253\u5F00\u63A7\u5236\u53F0</button>
+    <button class="btn btn-secondary" onclick="hideOverlay();refreshStatus();doScan();">\u5173\u95ED</button>
+  `;
+  res.classList.remove("hidden");
+  document.getElementById("ovProgress").textContent = "";
+}
+
+function showRollbackResult(ssid) {
+  const res = document.getElementById("ovResult");
+  document.getElementById("ovTitle").textContent = "\u8FDE\u63A5\u5931\u8D25";
+  document.getElementById("ovIp").textContent = "";
+  document.getElementById("ovHint").textContent =
+    `\u65E0\u6CD5\u8FDE\u63A5\u5230\u201C${ssid}\u201D\uFF0C\u8BBE\u5907\u5DF2\u6062\u590D\u70ED\u70B9\u6A21\u5F0F\u3002\u8BF7\u68C0\u67E5\u5BC6\u7801\u540E\u91CD\u8BD5\u3002`;
+  document.getElementById("ovButtons").innerHTML = `
+    <button class="btn btn-secondary" onclick="hideOverlay();refreshStatus();">\u786E\u5B9A</button>
+  `;
+  res.classList.remove("hidden");
+  document.getElementById("ovProgress").textContent = "";
+}
+
+function showFailResult(ssid) {
+  const res = document.getElementById("ovResult");
+  document.getElementById("ovTitle").textContent = "\u672A\u627E\u5230\u8BBE\u5907";
+  document.getElementById("ovIp").textContent = "";
+  const apSsid = currentStatus?.ap_ssid || "\u5927\u9F99\u867E AP";
+  document.getElementById("ovHint").innerHTML =
+    `\u5207\u6362\u540E\u65E0\u6CD5\u8054\u7CFB\u5230\u8BBE\u5907\u3002` +
+    `\u8BBE\u5907\u53EF\u80FD\u5DF2\u6062\u590D\u70ED\u70B9\u6A21\u5F0F\u3002<br><br>` +
+    `\u8BF7\u8FDE\u63A5 <b>${esc(apSsid)}</b> \u5E76\u8BBF\u95EE <b>10.42.0.1</b>`;
+  document.getElementById("ovButtons").innerHTML = `
+    <button class="btn btn-secondary" onclick="hideOverlay();">\u786E\u5B9A</button>
+  `;
+  res.classList.remove("hidden");
+  document.getElementById("ovProgress").textContent = "";
+}
+
+function jumpToNewIp(ip) {
+  const host = ip || PROBE_HOSTS[0];
+  window.location.href = `http://${host}:${OPENCLAW_PORT}`;
+}
+
+// ---------------------------------------------------------------------------
+// Test Mode
+// ---------------------------------------------------------------------------
+async function doTestAp() {
+  if (!confirm("\u5207\u6362\u5230\u70ED\u70B9\u6A21\u5F0F\uFF1F\u5F53\u524D\u7F51\u7EDC\u8FDE\u63A5\u5C06\u4F1A\u65AD\u5F00\u3002\n\n\u8BBE\u5907\u4F1A\u5728 5 \u5206\u949F\u5185\u65E0\u8BBF\u95EE\u65F6\u81EA\u52A8\u6062\u590D\u3002")) {
+    return;
+  }
+  try {
+    const r = await api("POST", "/mode", { mode: "ap", timeout: 300 });
+    if (r.success) {
+      alert(`\u5DF2\u5207\u6362\u5230\u70ED\u70B9\u6A21\u5F0F\u3002\n\n\u8BF7\u8FDE\u63A5 WiFi\u201C${currentStatus?.ap_ssid}\u201D\n\u7136\u540E\u8BBF\u95EE 10.42.0.1\n\n5 \u5206\u949F\u540E\u81EA\u52A8\u6062\u590D\u3002`);
+    } else {
+      alert("\u5207\u6362\u5931\u8D25: " + r.message);
+    }
+  } catch (e) {
+    // Expected: connection drops when AP starts
+    alert(`\u6B63\u5728\u5207\u6362...\n\n\u8BF7\u8FDE\u63A5 WiFi\u201C${currentStatus?.ap_ssid || '\u5927\u9F99\u867E\u70ED\u70B9'}\u201D\n\u7136\u540E\u8BBF\u95EE 10.42.0.1`);
+  }
+}
+
+async function doTestSta() {
+  if (!confirm("\u5207\u6362\u56DE WiFi \u6A21\u5F0F\uFF1F")) return;
+  try {
+    const r = await api("POST", "/mode", { mode: "sta" });
+    if (r.success) {
+      alert("\u5DF2\u6062\u590D WiFi \u8FDE\u63A5: " + r.message);
+      refreshStatus();
+    } else {
+      alert("\u5207\u6362\u5931\u8D25: " + r.message);
+      refreshStatus();
+    }
+  } catch (e) {
+    alert("\u8BF7\u6C42\u5931\u8D25\uFF0C\u8BBE\u5907\u53EF\u80FD\u6B63\u5728\u5207\u6362\u7F51\u7EDC\u3002");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// OpenClaw Jump
+// ---------------------------------------------------------------------------
+function jumpOpenClaw() {
+  const ip = currentStatus?.ip;
+  const gateway = currentStatus?.ap_gateway;
+  const addr = currentStatus?.mode === "ap" ? (gateway || "10.42.0.1") : (ip || PROBE_HOSTS[0]);
+  window.location.href = `http://${addr}:${OPENCLAW_PORT}`;
+  return false;
+}
+
+// ---------------------------------------------------------------------------
+// Recovery from page reload during transition
+// ---------------------------------------------------------------------------
+function checkPendingTransition() {
+  const raw = localStorage.getItem("lobster_transition");
+  if (!raw) return;
+  try {
+    const ts = JSON.parse(raw);
+    if (!ts.switching) return;
+    const elapsed = (Date.now() - ts.started_at) / 1000;
+    if (elapsed > TRANSITION_TIMEOUT + 30) {
+      // Too old, discard
+      localStorage.removeItem("lobster_transition");
+      return;
+    }
+    // Resume probing
+    showTransitionOverlay(ts.target_ssid);
+    startProbing(null, ts.target_ssid);
+  } catch {
+    localStorage.removeItem("lobster_transition");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Init
+// ---------------------------------------------------------------------------
+async function init() {
+  checkPendingTransition();
+  await refreshStatus();
+  doScan();
+  // Periodic status refresh
+  statusInterval = setInterval(refreshStatus, 10000);
+}
+
+init();
+</script>
+</body>
+</html>
